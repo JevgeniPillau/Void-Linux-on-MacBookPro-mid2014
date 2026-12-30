@@ -8,7 +8,17 @@ NC='\033[0m' # No Color
 
 INCLUDED_DIR="./included_files"
 OUTPUT_DIR="/home/jp/snapshots"
-ISO_NAME="void-live-umno-v1.0.3.iso"
+ISO_NAME="void-live-umno-v1.0.5.iso"
+
+# --- AUTOMATIC BUILD LOGGING ---
+LOG_DIR="$OUTPUT_DIR/build_logs"
+mkdir -p "$LOG_DIR"
+LOG_FILE="$LOG_DIR/build-umno-$(date +%Y%m%d-%H%M%S).log"
+
+# Keep colors on screen, strip ANSI escape codes in the saved log file
+exec > >(tee >(sed -u -r 's/\x1B\[[0-9;]*[a-zA-Z]//g' > "$LOG_FILE")) 2>&1
+
+echo "📝 Logging build output to: $LOG_FILE"
 
 echo -e "${YELLOW}====================================================================================================${NC}"
 echo "==> 1. Clearing structure..."
@@ -98,6 +108,12 @@ for dir in "/home/jp/.local/share/applications" "/usr/local/share/applications";
 done
 echo "   [✓] Valid .desktop shortcuts filtered and copied."
 
+# Copy custom XKB keyboard layout (ru_jp) from host
+if [ -f "/usr/share/xkeyboard-config-2/symbols/ru_jp" ]; then
+    mkdir -p "$INCLUDED_DIR/usr/share/xkeyboard-config-2/symbols"
+    cp /usr/share/xkeyboard-config-2/symbols/ru_jp "$INCLUDED_DIR/usr/share/xkeyboard-config-2/symbols/"
+    echo "   [✓] Custom XKB layout ru_jp copied to ISO."
+fi
 
 # Copying noctalia assets.
 if [ -d "/usr/share/noctalia" ]; then
@@ -105,6 +121,32 @@ if [ -d "/usr/share/noctalia" ]; then
     cp -r /usr/share/noctalia "$INCLUDED_DIR/usr/share/"
     echo "   [✓] Directory /usr/share/noctalia (including tabler.ttf and sounds) copied to ISO."
 fi
+
+# 1. Point icon paths in Noctalia configs, layouts & active state to /usr/local/share/icons
+find "$INCLUDED_DIR/etc/skel/.config/noctalia" "$INCLUDED_DIR/etc/skel/.local/state/noctalia" \
+    -type f \( -name "*.toml" -o -name "*.json" -o -name "*.py" \) \
+    -exec sed -i 's|/home/jp/.local/share/icons/|/usr/local/share/icons/|g' {} + 2>/dev/null || true
+
+# 2. Replace /home/jp/ with $HOME/ in layout templates, and /home/anon/ in active state settings.toml
+find "$INCLUDED_DIR/etc/skel/.config/noctalia/layouts" -type f -name "*.toml" \
+    -exec sed -i 's|/home/jp/|$HOME/|g' {} + 2>/dev/null || true
+find "$INCLUDED_DIR/etc/skel/.local/state/noctalia" -maxdepth 1 -type f \( -name "*.toml" -o -name "*.json" \) \
+    -exec sed -i 's|/home/jp/|/home/anon/|g' {} + 2>/dev/null || true
+
+# 3. Ensure layout & leftbar scripts are executable
+chmod +x "$INCLUDED_DIR/etc/skel/.config/noctalia/"*.sh "$INCLUDED_DIR/etc/skel/.config/noctalia/"*.py 2>/dev/null || true
+
+# Clean personal state, git pack caches, backups, and zip archives from /etc/skel
+rm -rf "$INCLUDED_DIR/etc/skel/.local/state/noctalia/plugins/sources" \
+       "$INCLUDED_DIR/etc/skel/.local/state/noctalia/clipboard" \
+       "$INCLUDED_DIR/etc/skel/.local/state/noctalia/notification_history.enc" \
+       "$INCLUDED_DIR/etc/skel/.local/state/fresh" \
+       "$INCLUDED_DIR/etc/skel/.local/state/btop.log" \
+       "$INCLUDED_DIR/etc/skel/.local/state/superfile/superfile.log" \
+       "$INCLUDED_DIR/etc/skel/.local/share/umbriel-settings/backups" \
+       "$INCLUDED_DIR/etc/skel/Downloads" \
+       "$INCLUDED_DIR/usr/share/fonts/truetype/custom/"*.zip
+find "$INCLUDED_DIR/etc/skel" -type d \( -name "pycache" -o -name "__pycache__" \) -exec rm -rf {} +
 
 echo -e "${YELLOW}====================================================================================================${NC}"
 echo "==> 4. Linking Wayland and network services..."
@@ -123,6 +165,7 @@ ln -sf /etc/sv/adb "$INCLUDED_DIR/etc/runit/runsvdir/default/"
 #ln -sf /etc/sv/wpa_supplicant "$INCLUDED_DIR/etc/runit/runsvdir/default/"
 ln -sf /etc/sv/udevd "$INCLUDED_DIR/etc/runit/runsvdir/default/"
 ln -sf /etc/sv/nftables "$INCLUDED_DIR/etc/runit/runsvdir/default/"
+ln -sf /etc/sv/fcron "$INCLUDED_DIR/etc/runit/runsvdir/default/"
 
 echo -e "${YELLOW}====================================================================================================${NC}"
 echo "==> 4.1 Building unified script rc.local (Permissions, cache and logic for Mac hardware drivers)..."
@@ -260,7 +303,7 @@ yes | sudo ./mklive.sh \
   -r "${REPO_UNIVERSAL}" \
   -I "$INCLUDED_DIR" \
   -s xz \
-  -p "base-system dkms linux-headers broadcom-wl-dkms b43-fwcutter xorg-server-xwayland pipewire wireplumber dbus polkit elogind seatd mesa-dri kitty vulkan-loader git btop fuzzypkg void-repo-nonfree fuzzel wpa_supplicant iw dialog parted gptfdisk mac-fdisk e2fsprogs dosfstools curl grub grub-x86_64-efi grub-btrfs grub-btrfs-runit grub-utils NetworkManager xmirror mbpfan fcron hblock firefox mpv nftables umbriel xdg-desktop-portal-umbriel xdg-desktop-portal-gtk xdg-desktop-portal-termfilechooser" \
+  -p "base-system dkms linux-headers broadcom-wl-dkms b43-fwcutter xorg-server-xwayland pipewire wireplumber dbus polkit elogind seatd mesa-dri kitty vulkan-loader git btop fuzzypkg void-repo-nonfree fuzzel wpa_supplicant iw dialog parted gptfdisk mac-fdisk e2fsprogs dosfstools curl grub grub-x86_64-efi grub-btrfs grub-btrfs-runit grub-utils NetworkManager xmirror mbpfan fcron hblock mpv nftables umbriel xdg-desktop-portal-umbriel xdg-desktop-portal-gtk xdg-desktop-portal-termfilechooser bluez bluetui libspa-bluetooth" \
   -o "$OUTPUT_DIR/$ISO_NAME"
 
 echo -e "${GREEN}===================================================================================================${NC}"
