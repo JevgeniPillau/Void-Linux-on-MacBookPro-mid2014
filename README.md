@@ -23,7 +23,7 @@ Custom, lightweight, security-hardened **Void Linux** live & installable ISO ima
 
 #### 🚀 Boot & First-Login Workflow
 
-1. **Auto-Login (`anon`):** Boots directly into `TTY1` with automatic hardware detection (`/etc/rc.local`) and `NetworkManager` initialization.
+1. **Auto-Login (`anon`):** Boots directly into `Umbriel` with automatic hardware detection (`/etc/rc.local`) and `NetworkManager` initialization.
 2. **Wi-Fi Connection Wizard (`wifi-connect.sh`):** Scans nearby Wi-Fi networks, displays signal strength/security, and connects to your chosen network (or lets you skip to offline mode).
 3. **Interactive Post-Install Setup (`post-install.sh`):** Lets you optionally select TUI/GUI apps via checklist and configures user group permissions (`_seatd`, `input`, `bluetooth`, `fcron`) plus automated `fcron` jobs.
 4. **Desktop Launch:** Starts the **Umbriel + Noctalia** Wayland session (`exec dbus-run-session start-umbriel`).
